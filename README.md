@@ -31,6 +31,12 @@ curl --fail http://127.0.0.1:18234/api/workflow
 6. 审核员向 `PUT /api/runs/{id}/review` 写入 `approve` 或 `reject` 及说明。
 7. 下游从 `GET /api/runs/{id}/release` 取带输入 SHA-256 的发布清单，并从同前缀的 `release.csv` 获取观测级或特征级交付。
 
+### 返听排场
+
+试听一轮从 `GET /api/runs/{id}/audition/proposal` 取至多十二段残差超线的触键，按重构残差从高到低排列，`exclude` 可跳过已听过的录音。审核员用 `POST /api/runs/{id}/audition` 开一轮，用 `POST .../{round_id}/measurements` 逐条记录成对测量：`first_lower`、`second_lower` 表示哪一段被噪声盖住时的声级更低（先听），`equal` 记为同值、不计入反向次数。`GET .../{round_id}` 回读各场已订或仍可能排到的录音。
+
+排法以整轮反向测量次数最少为目标。只有当所有最优排法在某场都放同一段时 `POST .../{round_id}/book` 才能订下该场，后场可以先订。已订场次在下一次重排中固定不动，涉及已订录音的测量仍参与计数。测量与订场并发时由行级锁按入账先后判定：订场那一刻的账本前缀决定它是否合法，迟到的测量随后只重排仍未订的场次。`replay` 可在不改动账本的情况下按顺序演算附加事件。
+
 登录请求样例
 
 ```bash
@@ -57,7 +63,7 @@ curl --fail http://127.0.0.1:18234/api/auth/login \
 
 ## 源码
 
-- `backend/src/domain/` 定义观测、算法、复核门槛和样本。
+- `backend/src/domain/` 定义观测、算法、复核门槛、样本及返听排场。
 - `backend/src/routes/`、`schemas/`、`services/`、`models/` 分别处理 HTTP、数据结构、业务和查询。
 - `backend/src/worker.py` 执行后台任务。PostgreSQL 保存队列和领取租约，Redis 加速唤醒并执行请求配额。
 - `backend/migrations/` 保存数据库约束。角色、作业状态及审核枚举同时见 `backend/src/enums.py`。
